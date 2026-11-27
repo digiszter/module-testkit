@@ -1,0 +1,6 @@
+{
+    "name": "fixture/clean",
+    "type": "school-os-module",
+    "autoload": {"psr-4": {"Fixture\\Clean\\": "src/"}},
+    "extra": {"school-os-module": {"name": "fixture_clean", "module": "Fixture\\Clean\\CleanModule"}}
+}

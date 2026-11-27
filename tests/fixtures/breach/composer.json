@@ -1,0 +1,6 @@
+{
+    "name": "fixture/breach",
+    "type": "school-os-module",
+    "autoload": {"psr-4": {"Fixture\\Breach\\": "src/"}},
+    "extra": {"school-os-module": {"name": "fixture_breach", "module": "Fixture\\Breach\\BreachModule"}}
+}
