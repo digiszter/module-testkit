@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.1.0 (2026-12-01)
+
+For `school-os/module-api` 2.1: `TestView` has `themeAttributes()` and `themeHead()` (fixed markup, for a template's
+tests).
+The integration contract (D-24): `RecordingRegistrar` records `integrationFunction()` and `integrationAdapter()`;
+`FakeAdapters` (the module's functions bound by the test, with the host's fit rules), `FakeOutboundHttp` (queued answers
+or failures, its allowlist, every call kept) and `InboundConformance` (a function handler's shared invariants without a
+host: accepted once, a duplicate after, the source in the key, wrong data refused without a commit).
+The calendar sync (`core.calendar`, #1941): `FakeCalendarProvider` (an in-memory calendar keeping the port's rules,
+switchable per capability, id kind and writable calendars; outside edits, moves, removals, expired cursors and lost
+answers for a host's tests) and `CalendarConformance` (an adapter's shared invariants, without a host).
+The permission contract (D-26): `RecordingRegistrar` implements the optional
+`PermissionRegistrar` too and records `permission()`, `permissionBundle()` and `positionType()`,
+gives the module's own rights as the host counts them (`ownRights()`) and what the host would refuse at startup
+(`ownRightProblems()`); `FakePermissions` (made-up effective rights in the institution or a unit, only the module's own).
+
 ## 2.0.0 (2026-11-27)
 
 The first version, for `school-os/module-api` 2.x: the boundary check (`vendor/bin/module-boundary`), the fakes of the

@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace SchoolOs\ModuleTestkit;
 
 use SchoolOs\ModuleApi\Auth\AccessSource;
+use SchoolOs\ModuleApi\Auth\Permission;
+use SchoolOs\ModuleApi\Auth\PermissionBundle;
+use SchoolOs\ModuleApi\Auth\PermissionRegistrar;
+use SchoolOs\ModuleApi\Auth\PositionType;
 use SchoolOs\ModuleApi\Auth\Role;
 use SchoolOs\ModuleApi\Calendar\CalendarSource;
 use SchoolOs\ModuleApi\Data\AccountData;
@@ -13,6 +17,8 @@ use SchoolOs\ModuleApi\Data\Reference;
 use SchoolOs\ModuleApi\Data\StudentData;
 use SchoolOs\ModuleApi\Data\YearEndStep;
 use SchoolOs\ModuleApi\Http\Route;
+use SchoolOs\ModuleApi\Integration\IntegrationAdapter;
+use SchoolOs\ModuleApi\Integration\IntegrationFunction;
 use SchoolOs\ModuleApi\Job\Job;
 use SchoolOs\ModuleApi\Kiosk\Kiosk;
 use SchoolOs\ModuleApi\Menu\MainModule;
@@ -43,13 +49,28 @@ use SchoolOs\ModuleApi\Settings\TimedSwitch;
 use SchoolOs\ModuleApi\Setup\Requirement;
 
 /** A registrar that keeps what a module registered, for a test to look at. */
-final class RecordingRegistrar implements Registrar
+final class RecordingRegistrar implements Registrar, PermissionRegistrar
 {
     /** @var list<MainModule> */
     public array $mainModules = [];
 
     /** @var list<Route> */
     public array $routes = [];
+
+    /** @var list<IntegrationFunction> */
+    public array $integrationFunctions = [];
+
+    /** @var list<IntegrationAdapter> */
+    public array $integrationAdapters = [];
+
+    /** @var array<string,Permission> right → what the module declares of it */
+    public array $permissions = [];
+
+    /** @var array<string,PermissionBundle> id → the bundle */
+    public array $permissionBundles = [];
+
+    /** @var array<string,PositionType> type → its declaration */
+    public array $positionTypes = [];
 
     /** @var list<Job> */
     public array $jobs = [];
@@ -362,6 +383,98 @@ final class RecordingRegistrar implements Registrar
     public function yearEndStep(string $step): void
     {
         $this->yearEndStep = $step;
+    }
+
+    public function integrationFunction(IntegrationFunction $function): void
+    {
+        $this->integrationFunctions[] = $function;
+    }
+
+    public function integrationAdapter(IntegrationAdapter $adapter): void
+    {
+        $this->integrationAdapters[] = $adapter;
+    }
+
+    public function permission(Permission $permission): void
+    {
+        $this->permissions[$permission->right] = $permission;
+    }
+
+    public function permissionBundle(PermissionBundle $bundle): void
+    {
+        $this->permissionBundles[$bundle->id] = $bundle;
+    }
+
+    public function positionType(PositionType $type): void
+    {
+        $this->positionTypes[$type->type] = $type;
+    }
+
+    /**
+     * The module's own rights, as the host counts them (D-26): its own and its placed screens' `<key>_o`/`<key>_i` (not a
+     * role's screen) and its main modules' action rights. A bundle or a declaration of any other right is refused by
+     * the host at startup ({@see ownRightProblems()}).
+     *
+     * @return list<string>
+     */
+    public function ownRights(): array
+    {
+        $rights = [];
+        $screens = [];
+        foreach ($this->mainModules as $mainModule) {
+            array_push($screens, ...$mainModule->screens);
+        }
+        foreach ($this->placedScreens as $placed) {
+            $screens[] = $placed->screen;
+        }
+        foreach ($screens as $screen) {
+            if ($screen->role === null) {
+                array_push($rights, $screen->key.'_o', $screen->key.'_i');
+            }
+        }
+        foreach ($this->mainModules as $mainModule) {
+            array_push($rights, ...array_keys($mainModule->rights));
+        }
+        return $rights;
+    }
+
+    /**
+     * What the host would refuse at startup in the module's rights declarations (D-26), without a host: a bundle or a
+     * position type outside the module's namespace, a bundle or a declaration of a right that is not its own, a bundle
+     * naming a position type that is neither the host's (`school.…`) nor its own. Empty: none.
+     *
+     * @return list<string>
+     */
+    public function ownRightProblems(string $module): array
+    {
+        $own = array_flip($this->ownRights());
+        $problems = [];
+        foreach ($this->positionTypes as $type) {
+            if ($type->owner() !== $module) {
+                $problems[] = "position type {$type->type} is not in the namespace $module.…";
+            }
+        }
+        foreach ($this->permissionBundles as $bundle) {
+            if ($bundle->owner() !== $module) {
+                $problems[] = "permission bundle {$bundle->id} is not in the namespace $module.…";
+            }
+            foreach ($bundle->rights as $right) {
+                if (!isset($own[$right])) {
+                    $problems[] = "permission bundle {$bundle->id} lists $right, not the module's own right";
+                }
+            }
+            foreach ($bundle->positions as $position) {
+                if (!str_starts_with($position, 'school.') && !(str_starts_with($position, $module.'.') && isset($this->positionTypes[$position]))) {
+                    $problems[] = "permission bundle {$bundle->id} names the position type $position, neither school.… nor its own";
+                }
+            }
+        }
+        foreach (array_keys($this->permissions) as $right) {
+            if (!isset($own[$right])) {
+                $problems[] = "declared right $right is not the module's own";
+            }
+        }
+        return $problems;
     }
 
     /**

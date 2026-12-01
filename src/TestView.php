@@ -114,6 +114,16 @@ final class TestView implements View, Templates
         return '<fieldset data-location-picker="'.$this->e($picker->id).'">'.$html.'</fieldset>';
     }
 
+    public function themeAttributes(): string
+    {
+        return 'data-theme="test" data-mode="light"';
+    }
+
+    public function themeHead(): string
+    {
+        return '<meta name="color-scheme" content="light dark">';
+    }
+
     /** @param array<string,mixed> $data */
     public function render(string $template, array $data = []): string
     {

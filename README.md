@@ -20,4 +20,6 @@ Inside the School OS repository the package comes from its path repository (`com
 `../module-api`; Composer reads it only when this package is the root). Its own checks: `composer install &&
 vendor/bin/phpunit && vendor/bin/phpstan analyse -c phpstan.neon.dist`.
 
-Versions follow the module API's major version (`CHANGELOG.md`).
+Versions follow the module API's major version (`CHANGELOG.md`). It is released with the API, by the same export
+(the module API's README, „Versions and release”): in its release repository `composer.json` has no `repositories`, and
+`school-os/module-api` comes from the API's release repository. The source and the licence: `NOTICE`.

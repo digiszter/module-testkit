@@ -1,0 +1,11 @@
+school-os/module-testkit: the test kit of the School OS module API
+
+Source. This package is developed in the School OS repository, in its packages/module-testkit/ directory. A release
+repository of the package is a one-way, automatic export of that directory (tools/package-export/export.php in the
+School OS repository): one commit per released version, whose message names the source commit and tree. Nothing is
+developed in a release repository and nothing is merged back from it; a change goes into the School OS repository and
+reaches the package with its next released version.
+
+Licence. "Public API" means the stable surface a module is built on (api.txt, versioned with SemVer), not a public
+licence: the licence is the one in composer.json ("proprietary" until the School OS project decides otherwise). Using,
+copying or distributing the package needs that licence or the School OS project's permission.
