@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.2.0 (2026-12-02)
+
+For `school-os/module-api` 2.2, the directory (`core.directory`, #1942): `FakeDirectoryProvider` (an in-memory directory
+keeping the port's rules, switchable per capability, id kind and own domains; guests, administrators, an address given
+to a new account and lost answers for a host's tests) and `DirectoryConformance` (an adapter's shared invariants,
+without a host).
+The website's posters (`core.website_feed`, #1943): `FakeWebsiteFeed` (an in-memory website keeping the port's rules:
+posters with their images, a list that left entries out, an unreadable list or image, every image fetched kept) and
+`WebsiteFeedConformance` (an adapter's shared invariants, without a host).
+
 ## 2.1.0 (2026-12-01)
 
 For `school-os/module-api` 2.1: `TestView` has `themeAttributes()` and `themeHead()` (fixed markup, for a template's
