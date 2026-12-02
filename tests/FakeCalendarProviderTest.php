@@ -201,6 +201,52 @@ final class FakeCalendarProviderTest extends TestCase
         }
     }
 
+    public function testBoundEventsAreReadAndWrittenOnlyAsNamed(): void
+    {
+        $calendar = CalendarRef::shared('room-101@calendar.example.org');
+        $fake = new FakeCalendarProvider(writable: [$calendar->key()]);
+        $foreign = $fake->external($calendar, $this->event(['owner' => null, 'key' => null, 'attendees' => [new Attendee('cleaner@example.org')],
+            'properties' => ['kept' => 'yes']]));
+        $written = $fake->writeBound($calendar, $foreign->with(['title' => 'Bound', 'description' => 'not named', 'properties' => ['guests' => 'guest@example.org'],
+            'attendees' => [new Attendee('cleaner@example.org'), new Attendee('guest@example.org')]]), [CalendarEvent::TITLE, CalendarEvent::ATTENDEES], true);
+        $this->assertSame(['Bound', $foreign->description, null, ['guests' => 'guest@example.org', 'kept' => 'yes']],
+            [$written->title, $written->description, $written->owner, $written->properties], 'the fields named, the properties merged, still foreign');
+        $this->assertSame([['calendar' => $calendar->key(), 'key' => null, 'emails' => ['guest@example.org']]], $fake->invitations);
+        $fake->remove($calendar, (string) $foreign->id);
+        $this->assertSame(CalendarEvent::CANCELLED, $fake->bound($calendar, (string) $foreign->id)?->status, 'a cancelled one read as stored');
+        $this->assertTrue($fake->writeBound($calendar, $written->with(['version' => null]), [CalendarEvent::TITLE], false)->isLive(), 'written to life');
+        $fake->deleteBound($calendar, $written);
+        $fake->deleteBound($calendar, $written);
+        $this->assertFalse($fake->bound($calendar, (string) $foreign->id)?->isLive());
+        $master = $fake->external($calendar, $this->event(['owner' => null, 'key' => null, 'recurrence' => new EventRecurrence('FREQ=WEEKLY;COUNT=2')]));
+        $first = $fake->external($calendar, $this->event(['owner' => null, 'key' => null, 'series' => $master->id, 'originalStart' => EventTime::at('2026-12-07T08:00', 'Europe/Budapest')]));
+        $fake->remove($calendar, (string) $first->id);
+        $this->assertSame([$first->id], array_map(static fn (CalendarEvent $e): ?string => $e->id, $fake->occurrences($calendar, (string) $master->id)), 'the cancelled ones too');
+        $second = $fake->external($calendar, $this->event(['owner' => null, 'key' => null, 'series' => $master->id, 'originalStart' => EventTime::at('2026-12-14T08:00', 'Europe/Budapest')]));
+        $fake->cut($calendar, (string) $second->id);
+        $this->assertSame([$first->id], array_map(static fn (CalendarEvent $e): ?string => $e->id, $fake->occurrences($calendar, (string) $master->id)), 'a cut one is none');
+        $this->assertSame([$master->id, false], [$fake->bound($calendar, (string) $second->id)?->series, $fake->bound($calendar, (string) $second->id)?->isLive()]);
+        $fake->remove($calendar, (string) $master->id);
+        $this->assertNull($fake->series($calendar, (string) $master->id), 'a cancelled series is none');
+        $moved = $fake->external($calendar, $this->event(['owner' => null, 'key' => null]));
+        $fake->move($calendar, (string) $moved->id, CalendarRef::shared('room-102@calendar.example.org'));
+        foreach (['writeBound' => fn () => $fake->writeBound($calendar, $moved, [CalendarEvent::TITLE], false), 'deleteBound' => fn () => $fake->deleteBound($calendar, $moved),
+            'forbidden' => fn () => $fake->writeBound(CalendarRef::shared('room-102@calendar.example.org'), $moved, [CalendarEvent::TITLE], false)] as $what => $write) {
+            try {
+                $write();
+                $this->fail($what);
+            } catch (CalendarRefusal $e) {
+                $this->assertSame($what === 'forbidden' ? CalendarRefusal::FORBIDDEN : CalendarRefusal::GONE, $e->reason, $what);
+            }
+        }
+        try {
+            (new FakeCalendarProvider(array_values(array_diff(FakeCalendarProvider::CAPABILITIES, [CalendarProvider::BOUND]))))->bound($calendar, 'x');
+            $this->fail('without the capability');
+        } catch (CalendarRefusal $e) {
+            $this->assertSame(CalendarRefusal::UNSUPPORTED, $e->reason);
+        }
+    }
+
     /** @param EventChanges $changes */
     private function event(array $changes = []): CalendarEvent
     {

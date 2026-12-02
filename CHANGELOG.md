@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.3.0 (2026-12-02)
+
+For `school-os/module-api` 2.3, the bound events of `core.calendar` 1.1 (#1948): `FakeCalendarProvider` implements
+`BoundEvents` (an event read, written and deleted by its id, a cancelled one written to life, a series' occurrences; its
+`series()` gives no cancelled series; `cut()` makes an occurrence its series' rule no more gives), and `CalendarConformance` checks the capability's rules when the adapter declares it.
+
 ## 2.2.0 (2026-12-02)
 
 For `school-os/module-api` 2.2, the directory (`core.directory`, #1942): `FakeDirectoryProvider` (an in-memory directory

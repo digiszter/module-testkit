@@ -7,6 +7,7 @@ namespace SchoolOs\ModuleTestkit;
 use DateTimeImmutable;
 use DateTimeZone;
 use SchoolOs\ModuleApi\ExternalCalendar\Attendee;
+use SchoolOs\ModuleApi\ExternalCalendar\BoundEvents;
 use SchoolOs\ModuleApi\ExternalCalendar\CalendarEvent;
 use SchoolOs\ModuleApi\ExternalCalendar\CalendarProvider;
 use SchoolOs\ModuleApi\ExternalCalendar\CalendarRef;
@@ -24,7 +25,9 @@ use SchoolOs\ModuleApi\ExternalCalendar\EventTime;
  * - with versions, an update with an old version is a conflict;
  * - an event of another owner is neither listed nor written;
  * - a deleted event is not listed as live, and a delete again is no fault;
- * - a write outside the allowed calendars (`$forbidden`, if given) is refused before any request.
+ * - a write outside the allowed calendars (`$forbidden`, if given) is refused before any request;
+ * - with {@see CalendarProvider::BOUND}, an event named by its id is read as stored, written in the fields named (its
+ *   owner, its key and its other properties kept), deleted and written to life again; nothing at an unknown id or series.
  */
 final class CalendarConformance
 {
@@ -110,6 +113,10 @@ final class CalendarConformance
                     $problems[] = 'an event of another owner is refused as forbidden, not '.$e->reason;
                 }
             }
+            if (in_array(CalendarProvider::BOUND, $capabilities, true)) {
+                $problems = [...$problems, ...($provider instanceof BoundEvents ? self::bound($provider, $calendar, $made[1], $forbidden)
+                    : ['a provider declaring the bound capability implements BoundEvents'])];
+            }
             $provider->delete($calendar, $updated);
             $provider->delete($calendar, $updated);
             if (array_filter($provider->managed($calendar, 'conformance', $from, $to), static fn (CalendarEvent $e): bool => $e->key === 'timed') !== []) {
@@ -136,6 +143,52 @@ final class CalendarConformance
                     }
                 } catch (\Throwable) {
                     // the cleanup does what it can
+                }
+            }
+        }
+        return $problems;
+    }
+
+    /**
+     * The bound events' rules, on a managed event the check made (the provider has no way to make a foreign one).
+     *
+     * @return list<string>
+     */
+    private static function bound(BoundEvents $provider, CalendarRef $calendar, CalendarEvent $made, ?CalendarRef $forbidden): array
+    {
+        $problems = [];
+        $read = $provider->bound($calendar, (string) $made->id);
+        if ($read === null || $read->id !== $made->id || $read->owner !== $made->owner || $read->key !== $made->key || $read->differences($made) !== []) {
+            return ['bound() gives the event at the id back as stored'];
+        }
+        $written = $provider->writeBound($calendar, $read->with(['title' => 'Conformance – bound', 'location' => 'elsewhere', 'properties' => ['note' => 'n1']]),
+            [CalendarEvent::TITLE], false);
+        $read = $provider->bound($calendar, (string) $made->id);
+        if ($read === null || $read->title !== 'Conformance – bound' || $read->location !== $made->location || $read->owner !== $made->owner
+            || $read->key !== $made->key || ($read->properties['note'] ?? null) !== 'n1' || $written->id !== $made->id) {
+            $problems[] = 'writeBound() writes only the fields named and the properties given, keeping the owner and the key';
+        }
+        $provider->deleteBound($calendar, $written);
+        $provider->deleteBound($calendar, $written);
+        $deleted = $provider->bound($calendar, (string) $made->id);
+        if ($deleted === null || $deleted->isLive()) {
+            $problems[] = 'a bound event deleted is read back cancelled';
+        } elseif (!$provider->writeBound($calendar, $deleted->with(['title' => 'Conformance – back']), [CalendarEvent::TITLE], false)->isLive()) {
+            $problems[] = 'a cancelled bound event written lives again';
+        }
+        if ($provider->bound($calendar, 'conformance0unknown0id') !== null) {
+            $problems[] = 'bound() of an unknown id is null';
+        }
+        if ($provider->occurrences($calendar, 'conformance0unknown0series') !== []) {
+            $problems[] = 'occurrences() of an unknown series are none';
+        }
+        if ($forbidden !== null) {
+            try {
+                $provider->writeBound($forbidden, $made, [CalendarEvent::TITLE], false);
+                $problems[] = 'a bound write outside the allowed calendars is refused';
+            } catch (CalendarRefusal $e) {
+                if ($e->reason !== CalendarRefusal::FORBIDDEN) {
+                    $problems[] = 'a bound write outside the allowed calendars is forbidden, not '.$e->reason;
                 }
             }
         }

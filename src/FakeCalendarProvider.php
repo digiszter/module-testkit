@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SchoolOs\ModuleTestkit;
 
 use DateTimeImmutable;
+use SchoolOs\ModuleApi\ExternalCalendar\BoundEvents;
 use SchoolOs\ModuleApi\ExternalCalendar\CalendarChanges;
 use SchoolOs\ModuleApi\ExternalCalendar\CalendarEvent;
 use SchoolOs\ModuleApi\ExternalCalendar\CalendarProvider;
@@ -12,7 +13,7 @@ use SchoolOs\ModuleApi\ExternalCalendar\CalendarRef;
 use SchoolOs\ModuleApi\ExternalCalendar\CalendarRefusal;
 
 /**
- * An in-memory calendar ({@see CalendarProvider}, `core.calendar` 1.0) that keeps the port's rules: the reference an
+ * An in-memory calendar ({@see CalendarProvider}, `core.calendar` 1.1, with {@see BoundEvents}) that keeps the port's rules: the reference an
  * adapter's behaviour is compared with ({@see CalendarConformance}), and a host's tests' provider. Per axis switchable:
  * its capabilities, its ids (`derived` from the owner and the key, as a provider choosing the ids itself; or `opaque`,
  * assigned in turn), the calendars it may write (null: any). It keeps every call (`$calls`: `<method> <calendar>`) and
@@ -22,7 +23,7 @@ use SchoolOs\ModuleApi\ExternalCalendar\CalendarRefusal;
  *
  * @phpstan-import-type EventChanges from CalendarEvent
  */
-final class FakeCalendarProvider implements CalendarProvider
+final class FakeCalendarProvider implements CalendarProvider, BoundEvents
 {
     public const DERIVED = 'derived';
     public const OPAQUE = 'opaque';
@@ -44,6 +45,8 @@ final class FakeCalendarProvider implements CalendarProvider
 
     /** @var array<string,int> calendar key → the oldest cursor still valid */
     private array $cursorFloor = [];
+    /** @var array<string,array<string,true>> calendar => the occurrences cut from their series ({@see cut()}) */
+    private array $cut = [];
 
     private int $sequence = 0;
 
@@ -113,26 +116,7 @@ final class FakeCalendarProvider implements CalendarProvider
         $this->writable($calendar);
         $stored = $this->writableEvent($calendar, $event);
         $failure = $this->failure('update');
-        $changes = ['properties' => $event->properties];
-        foreach ($fields as $field) {
-            $changes += match ($field) {
-                CalendarEvent::TITLE => ['title' => $event->title],
-                CalendarEvent::TIME => ['start' => $event->start, 'end' => $event->end],
-                CalendarEvent::LOCATION => ['location' => $event->location],
-                CalendarEvent::DESCRIPTION => ['description' => $event->description],
-                CalendarEvent::BUSY => ['busy' => $event->busy],
-                CalendarEvent::TONE => ['tone' => $event->tone],
-                CalendarEvent::ATTENDEES => in_array(self::ATTENDEES, $this->capabilities, true) ? ['attendees' => $event->attendees] : [],
-                default => throw new CalendarRefusal(CalendarRefusal::UNSUPPORTED, "unknown field $field"),
-            };
-        }
-        $before = array_map(static fn ($a): string => $a->email, $stored->attendees);
-        $written = $this->store($calendar, $stored->with($changes));
-        $added = array_values(array_diff(array_map(static fn ($a): string => $a->email, $written->attendees), $before));
-        if ($notify && $added !== []) {
-            $this->invite($calendar, $written, $added);
-        }
-        return $this->after($failure, $written);
+        return $this->after($failure, $this->write($calendar, $stored, ['properties' => $event->properties] + $this->fields($event, $fields), $notify));
     }
 
     public function delete(CalendarRef $calendar, CalendarEvent $event): void
@@ -175,7 +159,57 @@ final class FakeCalendarProvider implements CalendarProvider
         $this->call('series', $calendar);
         $this->supports(self::SERIES);
         $event = $this->calendars[$calendar->key()][$seriesId] ?? null;
-        return $event?->recurrence !== null ? $event : null;
+        return $event?->recurrence !== null && $event->isLive() ? $event : null;
+    }
+
+    public function bound(CalendarRef $calendar, string $id): ?CalendarEvent
+    {
+        $this->call('bound', $calendar);
+        $this->supports(self::BOUND);
+        return $this->calendars[$calendar->key()][$id] ?? null;
+    }
+
+    public function writeBound(CalendarRef $calendar, CalendarEvent $event, array $fields, bool $notify): CalendarEvent
+    {
+        $this->call('writeBound', $calendar);
+        $this->supports(self::BOUND);
+        $this->writable($calendar);
+        $stored = $this->calendars[$calendar->key()][(string) $event->id] ?? null;
+        if ($stored === null || $stored->status === CalendarEvent::MOVED) {
+            throw new CalendarRefusal(CalendarRefusal::GONE, 'the event is no more in the calendar');
+        }
+        if ($event->version !== null && $stored->version !== null && $event->version !== $stored->version) {
+            throw new CalendarRefusal(CalendarRefusal::CONFLICT, 'the event changed meanwhile');
+        }
+        $failure = $this->failure('writeBound');
+        return $this->after($failure, $this->write($calendar, $stored, ['properties' => $event->properties + $stored->properties,
+            'status' => CalendarEvent::CONFIRMED] + $this->fields($event, $fields), $notify));
+    }
+
+    public function deleteBound(CalendarRef $calendar, CalendarEvent $event): void
+    {
+        $this->call('deleteBound', $calendar);
+        $this->supports(self::BOUND);
+        $this->writable($calendar);
+        $stored = $this->calendars[$calendar->key()][(string) $event->id] ?? null;
+        if ($stored?->status === CalendarEvent::MOVED) {
+            throw new CalendarRefusal(CalendarRefusal::GONE, 'moved to another calendar');
+        }
+        if ($stored === null || !$stored->isLive()) {
+            return;
+        }
+        $failure = $this->failure('deleteBound');
+        $this->store($calendar, $stored->with(['status' => CalendarEvent::CANCELLED]));
+        $this->after($failure, $stored);
+    }
+
+    public function occurrences(CalendarRef $calendar, string $seriesId): array
+    {
+        $this->call('occurrences', $calendar);
+        $this->supports(self::BOUND);
+        $cut = $this->cut[$calendar->key()] ?? [];
+        return array_values(array_filter($this->calendars[$calendar->key()] ?? [], static fn (CalendarEvent $event): bool => $event->series === $seriesId
+            && !isset($cut[(string) $event->id])));
     }
 
     /** An event made in the calendar from outside (a foreign one, or one with another tool's marks): stored with an id. */
@@ -198,6 +232,16 @@ final class FakeCalendarProvider implements CalendarProvider
     public function remove(CalendarRef $calendar, string $id): void
     {
         $this->edit($calendar, $id, ['status' => CalendarEvent::CANCELLED]);
+    }
+
+    /**
+     * An occurrence its series' rule no more gives (a `COUNT` used up, or an `UNTIL` cut, in the calendar): cancelled, read
+     * back with its series and original start, but no more among the series' {@see occurrences()}.
+     */
+    public function cut(CalendarRef $calendar, string $id): void
+    {
+        $this->remove($calendar, $id);
+        $this->cut[$calendar->key()][$id] = true;
     }
 
     /** An event moved to another calendar from outside: it arrives there without the host's marks. */
@@ -246,6 +290,46 @@ final class FakeCalendarProvider implements CalendarProvider
     private function newId(string $owner, string $key): string
     {
         return $this->ids === self::DERIVED ? 'k'.substr(sha1($owner.'|'.$key), 0, 24) : 'evt-'.(++$this->sequence);
+    }
+
+    /**
+     * The changes of the fields named, from the event.
+     *
+     * @param list<string> $fields
+     * @return EventChanges
+     */
+    private function fields(CalendarEvent $event, array $fields): array
+    {
+        $changes = [];
+        foreach ($fields as $field) {
+            $changes += match ($field) {
+                CalendarEvent::TITLE => ['title' => $event->title],
+                CalendarEvent::TIME => ['start' => $event->start, 'end' => $event->end],
+                CalendarEvent::LOCATION => ['location' => $event->location],
+                CalendarEvent::DESCRIPTION => ['description' => $event->description],
+                CalendarEvent::BUSY => ['busy' => $event->busy],
+                CalendarEvent::TONE => ['tone' => $event->tone],
+                CalendarEvent::ATTENDEES => in_array(self::ATTENDEES, $this->capabilities, true) ? ['attendees' => $event->attendees] : [],
+                default => throw new CalendarRefusal(CalendarRefusal::UNSUPPORTED, "unknown field $field"),
+            };
+        }
+        return $changes;
+    }
+
+    /**
+     * Writes the changes into the stored event; the guests added are invited when asked.
+     *
+     * @param EventChanges $changes
+     */
+    private function write(CalendarRef $calendar, CalendarEvent $stored, array $changes, bool $notify): CalendarEvent
+    {
+        $before = array_map(static fn ($a): string => $a->email, $stored->attendees);
+        $written = $this->store($calendar, $stored->with($changes));
+        $added = array_values(array_diff(array_map(static fn ($a): string => $a->email, $written->attendees), $before));
+        if ($notify && $added !== []) {
+            $this->invite($calendar, $written, $added);
+        }
+        return $written;
     }
 
     /** The stored event an update or a delete may write: live, the caller's owner, its version. */
