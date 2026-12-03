@@ -1,6 +1,13 @@
 # Changelog
 
+## 2.3.1 (2026-12-03)
+<!-- release-inputs: sha256:ab0a52bb656f98556a97ad83e46517e8faf912001110ff9361d66c455f84326d -->
+
+- docs(packages): make the exported components' texts generic and English
+- docs(packages): give the test kit's standalone setup and drop commit and pull request wording
+
 ## 2.3.0 (2026-12-02)
+<!-- release-inputs: sha256:242be15d621bbf293d934927228b006b6dd2be48dbd49c8c54b89992d1cfd64c -->
 
 For `school-os/module-api` 2.3, the bound events of `core.calendar` 1.1 (#1948): `FakeCalendarProvider` implements
 `BoundEvents` (an event read, written and deleted by its id, a cancelled one written to life, a series' occurrences; its

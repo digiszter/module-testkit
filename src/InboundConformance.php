@@ -11,7 +11,7 @@ use SchoolOs\ModuleApi\Integration\Outcome;
 use SchoolOs\ModuleApi\InvalidInput;
 
 /**
- * The shared invariants of a function's handler (D-24), checked without a host: a valid message is accepted, the same
+ * The shared invariants of a function's handler, checked without a host: a valid message is accepted, the same
  * external id again is a duplicate (nothing happens twice), the same value from another source is another record, and
  * wrong data is refused as the user's input ({@see InvalidInput}) without a commit. Every broken rule is one line;
  * none: it conforms. `$committed` counts the handler's records (e.g. the rows of its table), to see what it wrote.

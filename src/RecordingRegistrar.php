@@ -411,7 +411,7 @@ final class RecordingRegistrar implements Registrar, PermissionRegistrar
     }
 
     /**
-     * The module's own rights, as the host counts them (D-26): its own and its placed screens' `<key>_o`/`<key>_i` (not a
+     * The module's own rights, as the host counts them: its own and its placed screens' `<key>_o`/`<key>_i` (not a
      * role's screen) and its main modules' action rights. A bundle or a declaration of any other right is refused by
      * the host at startup ({@see ownRightProblems()}).
      *
@@ -439,7 +439,7 @@ final class RecordingRegistrar implements Registrar, PermissionRegistrar
     }
 
     /**
-     * What the host would refuse at startup in the module's rights declarations (D-26), without a host: a bundle or a
+     * What the host would refuse at startup in the module's rights declarations, without a host: a bundle or a
      * position type outside the module's namespace, a bundle or a declaration of a right that is not its own, a bundle
      * naming a position type that is neither the host's (`school.…`) nor its own. Empty: none.
      *

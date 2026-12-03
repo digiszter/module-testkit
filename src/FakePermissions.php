@@ -7,7 +7,7 @@ namespace SchoolOs\ModuleTestkit;
 use SchoolOs\ModuleApi\Auth\Permissions;
 
 /**
- * Made-up effective rights (D-26): who has which of the module's rights, in the institution (unit null) or in a unit.
+ * Made-up effective rights: who has which of the module's rights, in the institution (unit null) or in a unit.
  * Like the host, it answers only for the module's own rights (`$own`; empty: any): another right is never held.
  */
 final class FakePermissions implements Permissions

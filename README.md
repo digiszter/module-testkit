@@ -1,25 +1,54 @@
 # school-os/module-testkit
 
-What a School OS module's own repository needs to test itself without the host: `require-dev` it next to
-`school-os/module-api`.
+What a School OS module needs to test itself without the host.
 
-- **The boundary check** (`vendor/bin/module-boundary`, `BoundaryCheck`): on the syntax tree of the package's PHP
-  files, its code uses only its own namespaces, `SchoolOs\ModuleApi\`, `Psr\` and PHP itself, and its SQL names only
-  the tables of its manifest. A host class is a breach however it is written. It checks honest code against the rules;
-  it is not a sandbox, and a table name built at runtime is not seen.
-- **Fakes of the ports**: `PdoDatabase` (the database port on any PDO, `PdoDatabase::sqlite()` in memory),
-  `FakeActor`, `FakeInstitution`, `FakeSettings` (the module's registered settings with their defaults), `FrozenClock`
-  (PSR-20), `RenderedPage` (the page port without the frame), `TestView` (a template rendered as the host would; the
-  templates port too), `TestResponses`, `FakeStaffDirectory`, `FakeStudentDirectory`, `FakeTeacherDirectory`,
-  `FakeRooms`, `FakeRoomBookings`, `FakeEditableSettings`, `FakeTimedSwitches`, `FakePdf`, `FakeUploads`,
-  `TempFileStore`, `FakeSchoolNetwork`, `FakeLiveSlides`, and the recording ones (`RecordingNotifier`, `RecordingDirectMailer`, `RecordingStudentNotifier`,
+## Install
+
+A development dependency next to `school-os/module-api`, both from their release repositories:
+
+```json
+{
+    "repositories": [
+        {"type": "vcs", "url": "https://github.com/<owner>/module-api"},
+        {"type": "vcs", "url": "https://github.com/<owner>/module-testkit"}
+    ],
+    "require": {"school-os/module-api": "^2"},
+    "require-dev": {"school-os/module-testkit": "^2"}
+}
+```
+
+## Contents
+
+- **The boundary check** (`vendor/bin/module-boundary [<directory>]`, `BoundaryCheck`): on the syntax tree of the
+  package's PHP files, its code uses only its own namespaces, `SchoolOs\ModuleApi\`, `Psr\` and PHP itself, and its SQL
+  names only the tables of its manifest. Exit 0: no breach. It checks honest code against the rules; it is not a
+  sandbox, and a table name built at runtime is not seen.
+- **`RecordingRegistrar`**: what a module registers, to assert on, and what the host would refuse in its rights
+  declarations (`ownRightProblems()`).
+- **Fakes of the ports**: `PdoDatabase` (the database port on any PDO, `PdoDatabase::sqlite()` in memory), `FakeActor`,
+  `FakeInstitution`, `FakeSettings`, `FakeEditableSettings`, `FakeTimedSwitches`, `FakePermissions`, `FrozenClock`
+  (PSR-20), `RenderedPage` (the page port without the frame), `TestView` (a template rendered as the host would),
+  `TestResponses`, `FakeFlash`, `FakePdf`, `FakeUploads`, `TempFileStore`, `FakeSeats`, the directories
+  (`FakeStaffDirectory`, `FakeStudentDirectory`, `FakeTeacherDirectory`, `FakeParentDirectory`, `FakeNameMatcher`),
+  the rooms (`FakeRooms`, `FakeRoomBookings`, `FakeItemBookings`), `FakeSchoolCalendar`, `FakeSchoolNetwork`,
+  `FakeLiveSlides`, and the recording ones (`RecordingNotifier`, `RecordingDirectMailer`, `RecordingStudentNotifier`,
   `RecordingCalendarInvalidation`).
-- **`RecordingRegistrar`**: what a module registers, to assert on.
+- **Integration functions**: `FakeAdapters` (the host's binding rules), `FakeOutboundHttp` (allowlist, recorded calls),
+  `FakeCalendarProvider`, `FakeDirectoryProvider`, `FakeWebsiteFeed`, and the conformance checks of a handler or an
+  adapter (`InboundConformance`, `CalendarConformance`, `DirectoryConformance`, `WebsiteFeedConformance`).
 
-Inside the School OS repository the package comes from its path repository (`composer.json`'s `repositories` points at
-`../module-api`; Composer reads it only when this package is the root). Its own checks: `composer install &&
-vendor/bin/phpunit && vendor/bin/phpstan analyse -c phpstan.neon.dist`.
+## Development
 
-Versions follow the module API's major version (`CHANGELOG.md`). It is released with the API, by the same export
-(the module API's README, „Versions and release”): in its release repository `composer.json` has no `repositories`, and
-`school-os/module-api` comes from the API's release repository. The source and the licence: `NOTICE`.
+`school-os/module-api` comes from its release repository:
+
+```sh
+composer config repositories.module-api vcs https://github.com/<owner>/module-api
+composer install
+vendor/bin/phpunit
+vendor/bin/phpstan analyse -c phpstan.neon.dist
+```
+
+## Versions
+
+[SemVer](https://semver.org/), recorded in `CHANGELOG.md`; a version is the tag `X.Y.Z` (without `v`), and its major
+version follows the module API's. The package is developed in the School OS repository; see `NOTICE`.

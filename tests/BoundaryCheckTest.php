@@ -35,14 +35,14 @@ final class BoundaryCheckTest extends TestCase
         $problems = BoundaryCheck::package(__DIR__.'/fixtures/breach');
 
         $expected = [
-            'src/BreachModule.php:23: uses Digiszter\\Core\\Database\\Db',
-            'src/BreachModule.php:25: uses Digiszter\\Core\\Auth\\Session',
+            'src/BreachModule.php:23: uses SampleHost\\Core\\Database\\Db',
+            'src/BreachModule.php:25: uses SampleHost\\Core\\Auth\\Session',
             'src/BreachModule.php:26: uses Monolog\\Logger',
-            'src/BreachModule.php:29: calls the function Digiszter\\helper',
+            'src/BreachModule.php:29: calls the function SampleHost\\helper',
             'src/BreachModule.php:30: its SQL names the table tanarok',
             'src/BreachModule.php:31: its SQL names the table felhasznalok',
             'src/BreachModule.php:32: its SQL names the table diakok',
-            'src/views/list.php:5: uses Digiszter\\Core\\View\\AppShell',
+            'src/views/list.php:5: uses SampleHost\\Core\\View\\AppShell',
         ];
         foreach ($expected as $start) {
             $this->assertCount(1, array_filter($problems, static fn (string $p): bool => str_starts_with($p, $start)), "$start\n".implode("\n", $problems));
