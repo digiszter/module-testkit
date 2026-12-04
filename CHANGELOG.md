@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.3.2 (2026-12-04)
+<!-- release-inputs: sha256:9892b93863095bc3c6d86479f79ac176b9dad4ce2242732c4fcd6d56f69d81e5 -->
+
+- fix(testkit): drop the unreachable null check on a fake poster image
+
 ## 2.3.1 (2026-12-03)
 <!-- release-inputs: sha256:ab0a52bb656f98556a97ad83e46517e8faf912001110ff9361d66c455f84326d -->
 

@@ -70,10 +70,11 @@ final class FakeWebsiteFeed implements WebsiteFeedSource
 
     public function image(Poster $poster): PosterImage
     {
-        [$current, $image] = $this->posters[$poster->key] ?? [null, null];
-        if ($current === null || $image === null || $current->image !== $poster->image) {
+        $entry = $this->posters[$poster->key] ?? null;
+        if ($entry === null || $entry[0]->image !== $poster->image) {
             throw new OutboundFailure(Outcome::permanent('no such poster image on the website'));
         }
+        $image = $entry[1];
         $this->fetched[] = $poster->key;
         if ($image instanceof \Throwable) {
             throw $image;
