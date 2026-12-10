@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.3.3 (2026-12-10)
+<!-- release-inputs: sha256:f6c2539125ab79299574b480b3d117671219844b29b2d9d58161cbfb3ca78050 -->
+
+- docs(packages): license the module API, test kit and integration contract under Apache-2.0
+
 ## 2.3.2 (2026-12-04)
 <!-- release-inputs: sha256:9892b93863095bc3c6d86479f79ac176b9dad4ce2242732c4fcd6d56f69d81e5 -->
 

@@ -2,7 +2,7 @@
     "name": "school-os/module-testkit",
     "description": "Test helpers and the boundary check for School OS modules: fake ports, a recording registrar, the syntax-tree check of what a module may use.",
     "type": "library",
-    "license": "proprietary",
+    "license": "Apache-2.0",
     "keywords": [
         "school-os",
         "module",

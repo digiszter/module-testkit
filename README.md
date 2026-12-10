@@ -51,4 +51,16 @@ vendor/bin/phpstan analyse -c phpstan.neon.dist
 ## Versions
 
 [SemVer](https://semver.org/), recorded in `CHANGELOG.md`; a version is the tag `X.Y.Z` (without `v`), and its major
-version follows the module API's. The package is developed in the School OS repository; see `NOTICE`.
+version follows the module API's. The package is developed in the School OS repository (see Source below).
+
+## Source
+
+This package is developed in the School OS repository. Its release repository is a one-way, automatic export with
+one snapshot per released version, traceable to its source. Nothing is developed in the release repository and nothing
+is merged back from it; a change goes into the School OS repository and reaches the package with its next released
+version.
+
+## Licence
+
+Copyright 2026 Frank Tamás. Licensed under the Apache License, Version 2.0 (`LICENSE`, `NOTICE`). A version released
+before this licence keeps the terms it was released under.
