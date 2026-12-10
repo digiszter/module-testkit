@@ -64,3 +64,8 @@ version.
 
 Copyright 2026 Frank Tamás. Licensed under the Apache License, Version 2.0 (`LICENSE`, `NOTICE`). A version released
 before this licence keeps the terms it was released under.
+
+Developing against the School OS development image (`ghcr.io/<owner>/school-os-dev`) is subject to the School OS
+Development License, not to this package's licence. Its full text, with the licence structure it builds on, is
+published with the integration contract: https://github.com/digiszter/integration-contract/tree/main/school-os-license
+(each version under the tag of the contract version that carried it).

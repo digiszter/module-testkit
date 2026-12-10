@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.3.4 (2026-12-10)
+<!-- release-inputs: sha256:95bf8882b9947060165d03f974c3371b0df3e5c4bcaff65c0da36f2903d5894b -->
+
+- docs(packages): point to the public text of the School OS development licence
+- fix(packages): link the development licence's real public place instead of a placeholder
+
 ## 2.3.3 (2026-12-10)
 <!-- release-inputs: sha256:f6c2539125ab79299574b480b3d117671219844b29b2d9d58161cbfb3ca78050 -->
 
